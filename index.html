@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Voice Master</title>
+    <style>
+        :root { --p: #8b5cf6; --s: #10b981; --d: #ef4444; --bg: #0f172a; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; display: flex; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .card { background: #1e293b; padding: 30px; border-radius: 24px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); border: 1px solid #334155; }
+        .phrase { font-size: 1.8rem; font-weight: 800; margin-bottom: 10px; min-height: 80px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+        .word { color: #475569; transition: 0.3s; }
+        .word.hit { color: var(--s); text-shadow: 0 0 10px var(--s); }
+        .trans { color: #94a3b8; font-style: italic; margin-bottom: 20px; display: block; }
+        .transcript-box { background: #000; padding: 15px; border-radius: 12px; margin: 15px 0; min-height: 40px; border: 1px solid #334155; font-size: 0.9rem; color: #cbd5e1; }
+        .btn-grid { display: grid; gap: 10px; }
+        button { border: none; padding: 15px; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 1rem; }
+        .btn-mic { background: var(--p); color: white; }
+        .btn-mic.active { background: var(--d); animation: pulse 1s infinite; }
+        .btn-slow { background: #334155; color: white; }
+        .btn-next { background: white; color: black; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        #status { font-size: 0.7rem; color: var(--d); margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="score" style="font-size: 2rem; font-weight: 900; color: var(--p);">0%</div>
+    <div class="phrase" id="target">Clique em Próxima</div>
+    <span class="trans" id="translation">Translation</span>
+
+    <div class="transcript-box" id="output">O que você falar aparecerá aqui...</div>
+
+    <div class="btn-grid">
+        <button class="btn-slow" onclick="speak()">🐢 Pronúncia Lenta</button>
+        <button class="btn-mic" id="micBtn" onclick="toggleMic()">🎤 Gravar Pronúncia</button>
+        <button class="btn-next" onclick="next()">Próxima Frase →</button>
+    </div>
+    <div id="status">Erro: Microfone não autorizado ou indisponível.</div>
+</div>
+
+<script>
+    const phrases = [
+        { en: "I would like to practice my english", pt: "Eu gostaria de praticar meu inglês" },
+        { en: "The weather is very nice today", pt: "O tempo está muito bom hoje" },
+        { en: "Where is the nearest bus station", pt: "Onde fica a rodoviária mais próxima" },
+        { en: "Can you please speak more slowly", pt: "Você pode falar mais devagar por favor" }
+    ];
+
+    let current = "";
+    let recognition;
+    let recording = false;
+
+    // INICIALIZAÇÃO DO MICROFONE
+    if ('webkitSpeechRecognition' in window) {
+        recognition = new webkitSpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        recognition.onresult = (event) => {
+            let text = "";
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                text += event.results[i].transcript;
+            }
+            document.getElementById('output').innerText = text;
+            evaluate(text.toLowerCase());
+        };
+
+        recognition.onerror = (e) => {
+            document.getElementById('status').style.display = 'block';
+            console.error(e);
+        };
+    }
+
+    function toggleMic() {
+        const btn = document.getElementById('micBtn');
+        if (!recording) {
+            try {
+                recognition.start();
+                recording = true;
+                btn.classList.add('active');
+                btn.innerText = "🛑 Parar e Analisar";
+            } catch (e) { alert("Erro ao ligar mic. Tente recarregar."); }
+        } else {
+            recognition.stop();
+            recording = false;
+            btn.classList.remove('active');
+            btn.innerText = "🎤 Gravar Pronúncia";
+        }
+    }
+
+    function next() {
+        const item = phrases[Math.floor(Math.random() * phrases.length)];
+        current = item.en;
+        document.getElementById('target').innerHTML = current.split(' ').map(w => `<span class="word" id="w-${w.toLowerCase().replace(/\W/g,'')}">${w}</span>`).join(' ');
+        document.getElementById('translation').innerText = item.pt;
+        document.getElementById('output').innerText = "...";
+        document.getElementById('score').innerText = "0%";
+    }
+
+    function evaluate(spoken) {
+        const words = current.toLowerCase().replace(/\W/g, ' ').split(' ').filter(x => x);
+        let hits = 0;
+        words.forEach(w => {
+            if (spoken.includes(w)) {
+                document.getElementById(`w-${w}`).classList.add('hit');
+                hits++;
+            }
+        });
+        document.getElementById('score').innerText = Math.round((hits / words.length) * 100) + "%";
+    }
+
+    function speak() {
+        const u = new SpeechSynthesisUtterance(current);
+        u.lang = 'en-US';
+        u.rate = 0.5; // BEM LENTO
+        speechSynthesis.speak(u);
+    }
+
+    next();
+</script>
+</body>
+</html>
